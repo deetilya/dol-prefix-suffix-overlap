@@ -1,0 +1,35 @@
+Deciding prefix–suffix overlap for D0L systems
+Raditya Muhyidin Wijaya
+20 December 2026
+
+Formal verification record
+
+Problem          mo-250290
+Lean             v4.33.1
+Imports          OMAStatements.S_mo_250290 and Mathlib
+Target           type_of% @OMA.S_mo_250290.main
+Theorem          OMA.solution
+Verdict          Kernel accepted
+Warnings         0 in the recorded run
+Axioms           [propext, Classical.choice, Quot.sound]
+Audit            OMA_AUDIT_19812045bc18513b55a97eb0812d1930
+
+Proof            mo-250290.lean
+Bytes            185,278
+Lines            4,291
+SHA-256          9c9297d9d4c643ea1b322cbd6c8f56c1a5c0653001d9fec125ffa5a1b6bd0506
+
+Statement        statement_mo-250290.lean
+Bytes            936
+SHA-256          e5728893ba2c8c0c8475c70cf33e49be2de3fa5f391a80b46c638647ca1b352f
+
+LeftToSolve      https://lefttosolve.com/r/110704
+Pull request     https://github.com/lefttosolve2/open-math-agents/pull/324324
+
+The statement file is the original problem template. The proof file supplies
+the theorem checked against that target. This record reproduces the archived
+audit. It does not report a new Lean run.
+
+Original verdict_mo-250290.json (verbatim)
+
+{"file": "proofs/mo-250290.lean", "type": "proof", "problem": "mo-250290", "ok": true, "kind": "open", "polarity": "proof", "theorem": "OMA.solution", "imports": "OMAStatements.S_mo_250290", "errors": [], "target": "type_of% @OMA.S_mo_250290.main", "decl": "OMA.S_mo_250290.main", "prerequisite": "statements/mo-250290.lean", "verdict": "accepted", "reason": "kernel accepted; axioms within propext, Classical.choice, Quot.sound", "log": "OMA_AUDIT_19812045bc18513b55a97eb0812d1930\n'OMA.solution' depends on axioms: [propext, Classical.choice, Quot.sound]"}

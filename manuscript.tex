@@ -1,0 +1,572 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,booktabs}
+\usepackage[left=31mm,right=31mm,top=28mm,bottom=28mm,headheight=15pt,headsep=14pt,footskip=27pt]{geometry}
+\usepackage{tikz}
+\usepackage[hidelinks,unicode]{hyperref}
+\hypersetup{pdftitle={Deciding prefix-suffix overlap for D0L systems},pdfauthor={Raditya Muhyidin Wijaya},pdfsubject={Combinatorics on words and formal languages. Preprint.},pdfcreator={LaTeX}}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\sect}[1]{\par\medskip\noindent\textbf{#1.}\enspace}
+\makeatletter
+\def\ps@review{%
+  \def\@oddhead{\vbox{\hbox to \textwidth{\small\scshape Deciding prefix--suffix overlap for D0L systems\hfil\thepage}\vskip5pt\hrule height .35pt}}%
+  \let\@evenhead\@oddhead
+  \def\@oddfoot{}\let\@evenfoot\@oddfoot}
+\makeatother
+\pagestyle{review}
+\raggedbottom
+\setlength{\parindent}{1.3em}
+\setlength{\parskip}{2pt}
+\setlength{\abovedisplayskip}{8pt plus 2pt minus 3pt}
+\setlength{\belowdisplayskip}{8pt plus 2pt minus 3pt}
+\setlength{\emergencystretch}{1.4em}
+
+\newcommand{\eps}{\varepsilon}
+\newcommand{\rev}[1]{\overline{#1}}
+\newcommand{\suf}{\preceq_{\rm s}}
+\newcommand{\pref}{\preceq_{\rm p}}
+\newcommand{\fn}[1]{\operatorname{#1}}
+\newcommand{\N}{\mathbb N}
+\newcommand{\iter}[2]{#1^{[#2]}}
+\begin{document}
+\thispagestyle{plain}
+\begin{center}
+{\LARGE\bfseries Deciding prefix--suffix overlap\\[2pt] for D0L systems\par}
+\vspace{9pt}
+{\large Raditya Muhyidin Wijaya\par}
+\vspace{4pt}
+{\small 20 December 2026\par}
+\end{center}
+
+\begin{abstract}
+Given a word morphism and two letters, can a nonempty prefix of an iterate of the first letter be a suffix of an independently chosen iterate of the second? We give a uniform decision procedure, allowing erasing morphisms. We bound the shortest overlap by a primitive recursive function of the substitution table. The proof compares two factorizations into letter images. A common boundary permits descent to the preceding iterates. In its absence, a long overlap has a periodic middle. We replace the accumulated boundary conditions by regular languages and shorten the two periodic occurrences together by tracking the difference of their length gains under a suitable power. The decision theorem has been formalized in Lean~4.
+\end{abstract}
+\noindent{\small\textbf{Keywords.} Combinatorics on words, D0L systems, morphisms, decidability.\\
+\textbf{Mathematics Subject Classification (2020).} 68R15, 68Q45, 03D05, 20M05.}
+
+\section{Introduction and main theorem}
+On 20 September 2016, user6976 asked on MathOverflow~\cite{mo} for a terminating algorithm for the following problem, motivated by Richard Thompson's group $F$. Given a finite alphabet $\Sigma=\{a_1,\ldots,a_s\}$ and a morphism $\phi:\Sigma^*\to\Sigma^*$, decide whether
+\begin{equation}\label{over}
+ w\pref\phi^m(a_1),\qquad w\suf\phi^k(a_2)
+ \qquad(m,k\in\N,\quad w\ne\eps)
+\end{equation}
+can hold. Here $\pref$ and $\suf$ mean prefix and suffix, allowing equality, $\eps$ is the empty word and $0\in\N$. The exponents are independent.
+
+Gerhard Paseman drew attention to termination, and Narad Rampersad suggested consulting Juha Honkala. In the same discussion domotorp used fixed end markers to encode whole-word equality. David pointed to Ehrenfeucht and Rozenberg~\cite[Theorem~4]{er} for the equality case. The difficulty with a partial match is that either end can lie inside a letter image. We use factorization through smaller alphabets, as in the theory of simplifications~\cite{er}, and keep track of those two cuts.
+
+\begin{theorem}\label{main}
+There is a uniform decision algorithm for \eqref{over}. More precisely, for a table $r$ of $s$ rules let $B(r)$ be given by \eqref{bound}. Whenever a witness exists, there is one with
+\[
+ 1\le |w|\le B(r),\qquad m,k < H(s,B(r)),\qquad H(s,b)=((s+1)^b)^s .
+\]
+Both bounds are primitive recursive. On lists of lists of natural numbers, numbering letters from zero and rejecting invalid tables, the formal conclusion is \texttt{ComputablePred HasOverlap}.
+\end{theorem}
+
+For example, take $\phi(a)=cd$, $\phi(b)=cd$, $\phi(c)=c$, $\phi(d)=d$ on four distinct letters. The overlap $cd$ exists, but the possible first letters $a,c$ and last letters $b,d$ are disjoint.
+
+Section~2 normalizes the morphism. Section~3 descends to a short or periodic word. Section~4 separates the two ends, and Section~5 bounds the middle.
+
+\section{Finite observations and normalization}
+Write $h^i$ for iteration, $|x|$ for length and $\rev{x}$ for reversal. For numerical functions we sometimes write $\iter{f}{j}$ for $j$-fold iteration. A valid table has $s\ge2$ and all entries in $\{0,\ldots,s-1\}$. Its row $i$ gives the image of letter $i$. In the proof we also allow seed words $A,B$ in place of the two letters.
+
+\begin{lemma}[Finite horizon]\label{hor}
+For a valid table and a fixed seed, every prefix of length at most $b$ occurring at some depth occurs at a depth below $H(s,b)$. The same holds for suffixes. Existence of an overlap of length at most $b$ is primitive recursively testable in $(r,b)$.
+\end{lemma}
+\begin{proof}
+Store for each letter the first at most $b$ symbols of its depth-$i$ image, padding with a blank to $b$ positions. Truncating the concatenation of two truncated words gives the same result as truncating their concatenation. Thus the vector determines the observation on any seed and, by reading the rules, its own successor. There are at most $H(s,b)$ vectors. A repeated vector repeats its entire future, proving the claim. For the other end store reversed suffixes and concatenate in reverse order. Search the two depth ranges independently and compare the nonempty prefixes of lengths up to $b$ with suffixes of the same length. Validity, list substitution, iteration and bounded search are primitive recursive.
+\end{proof}
+
+\begin{lemma}[Erasure]\label{erase}
+Put $q=H(s,1)$ and $f(r)=1+\sum_{u\in r}|u|$, counting rows with multiplicity. Delete every letter killed by $\phi^q$ from each rule and replace each empty result by the single letter $0$. Denote the new table by $r^\circ$. If $C$ bounds shortest overlaps on nonerasing tables, then $f(r)^q(C(r^\circ)+1)$ suffices for $r$.
+\end{lemma}
+\begin{proof}
+A letter that ever dies is dead at depth $q$ by Lemma~\ref{hor}, since emptiness is visible at length one and is permanent. Let $\pi$ delete these mortal letters. A mortal letter has only mortal children and an immortal letter has an immortal child. Hence the new morphism $h$ satisfies
+\[
+ \pi\phi=h\pi,\qquad \phi^q\pi=\phi^q .
+\]
+If $\pi w\ne\eps$, both starting letters are immortal, so $\pi w$ witnesses the new problem. Every letter reached from these seeds under $h$ is immortal. Apply $\phi^q$ to a bounded new witness to get a nonempty old one, advancing both exponents by $q$ and multiplying length by at most $f(r)^q$.
+
+If $\pi w=\eps$ and $m\le q$, the entire first iterate in \eqref{over} has length at most $f(r)^q$. For $m>q$, decompose it into $\phi^q$-images. The first nonempty block contains an immortal letter, since otherwise its parent would die by depth $2q$ and hence by $q$. The mortal prefix ends within this block.
+\end{proof}
+
+Call a nonerasing morphism of \emph{size at most $L$} one whose letter images have length at most $L$. It satisfies $|x|\le |h(x)|\le L|x|$. A \emph{split} at this bound is a factorization $h=g\circ f$ through a strictly smaller alphabet with both maps nonerasing of size at most $L$. For a subset of the alphabet, the two views of a word are its first and last letters in that subset, with a blank for absence. Call $h$ \emph{stable} if every view of $h(x)$ agrees with that of $h^2(x)$ for every $x$. Only these observations are idempotent. Call $h$ \emph{persistent} if $a$ occurs in $h(a)$ for every letter $a$.
+
+\begin{lemma}[Stable power and persistence]\label{stable}
+Put $I(s)=(((s+1)^{2^s})^2)^s$ and $P(s)=I(s)^2$. Some $h^p$, $1\le p\le P(s)$, is stable. A stable morphism of size at most $L$ with no split at $L$ is persistent.
+\end{lemma}
+\begin{proof}
+The table of views for all letter images at one depth has at most $I(s)$ possibilities and determines its successor by concatenation. Take equal tables at $i<j\le I(s)$ and set $p=j(j-i)$. Both $p$ and $2p$ are past the start of the cycle and congruent modulo $j-i$. Equality on letters extends to words.
+
+For a stable map, occurrence in letter images is transitive by the singleton views. Suppose $c$ is missing from $h(c)$. Mark each $a$ for which $h(a)$ contains $c$. Send a marked letter to itself and an unmarked one to $h(a)$. This uses only letters other than $c$. On this smaller alphabet expand marked letters by $h$ and leave the others unchanged. No child of an unmarked letter is marked, by transitivity. This gives a split with both bounds respected.
+\end{proof}
+
+\begin{proposition}[Reduction to normalized instances]\label{reduct}
+Suppose $F(n)$ bounds shortest overlaps for stable persistent morphisms without a split at their specified bound $L$, whenever $s,L,|A|,|B|\le n$. Define
+\begin{align*}
+ V(n)&=n^{P(n)+1}+n,\qquad C_0(n)=P(n)+F(V(n)),\\
+ G(n)&=\big(n^{C_0(n)+1}\big)^2+C_0(n)+n^2+n .
+\end{align*}
+For any nonerasing morphism with the same size and seed restrictions and $n\ge1$, a sufficient bound is $\iter{G}{2s}(n)$.
+\end{proposition}
+\begin{proof}
+Induct on an upper bound $d$ for $s$, aiming for $\iter{G}{2d}(n)$. The empty alphabet admits no witness. Choose $p$ by Lemma~\ref{stable}. Separate both exponents into quotients and residues modulo $p$. The new seeds are $h^i(A),h^j(B)$ with $i,j<p$, of lengths at most $n^{p+1}$. The map $h^p$ has bound $n^p$. If it has no split there, the normalized bound applies at $V(n)$ and gives at most $C_0(n)$.
+
+Otherwise write $h^p=g\circ f$ and apply $f$ to the two seeds and to the witness. This gives a witness for $f\circ g$ by intertwining. Conversely $g$ sends any such witness back, adding one power of $h^p$ on each side. Both new seed lengths and the new size bound are at most $G(n)$, since $p\le C_0(n)$. Induction gives length at most $M=\iter{G}{2(d-1)}(G(n))$. Returning costs a factor at most $n^p\le M$, so the result has length at most $M^2\le G(M)$. The unsplit case also fits because $G(x)\ge x$ and $G(n)\ge C_0(n)$.
+\end{proof}
+
+\section{Alignments and descent}
+Fix a normalized instance as in Proposition~\ref{reduct}. Set
+\[
+ N=N(s,L)=(sL)^2,\qquad \widehat h(x)=\rev{h(\rev{x})}.
+\]
+Reversing letter images preserves the hypotheses. Indeed reversal exchanges the views, and mirroring both factors of a split would split the original map. In an image $h(x)$ a boundary is a position between blocks $h(a)$, including the two ends. Positions are numbered from zero.
+
+\subsection{When two readings can continue}
+At a letter position record the nonempty suffix of the current block still to be read, including that letter. A pair of aligned readings thus gives a trace of pairs of words, with at most $N$ possible values. In one step the heads must agree. Remove them and replace each exhausted word by any full block. Call a relation on pairs a \emph{matching} if each pair in it admits such a step to a pair in the relation. The union of all matchings is again a matching. Call its pairs good.
+
+\begin{lemma}[Distinct starts]\label{starts}
+For a morphism without a split at $L$, two good paired full blocks have the same source letter. Unless both words are exhausted together, a pair has at most one good successor.
+\end{lemma}
+\begin{proof}
+Mark all full blocks and close the marking under passage in either direction across a good pair, taking the least such set. For a nonempty remainder $x$, take its first piece to be the shortest nonempty prefix leaving an empty or marked suffix. Good paired words have equal first pieces. Indeed their heads agree, and after a good step the two successors are either both marked or both unmarked. A tail was empty or marked exactly when its successor is marked, since a restart gives a full block. Thus either both pieces stop after one letter or both tails are nonempty and form a good pair. Induction on the first length proves the assertion.
+
+Each marked word has the same first piece as some full block, by propagation along the marking relation. Cutting off pieces therefore expresses every full block over the dictionary of first pieces of full blocks. If two distinct source letters contributed the same piece, the dictionary would have fewer than $s$ entries. Encoding each image by its pieces and decoding the dictionary would split $h$. Both maps have size at most $L$ because pieces are nonempty and each comes from a block. Hence a first piece identifies a full block's source. In a good successor, one surviving tail determines the piece of the other component and thus any required restart.
+\end{proof}
+
+\begin{lemma}[Bounded ends and periodic middle]\label{period}
+Images of words starting in distinct letters have common prefix length at most $N$. The analogous assertion holds at the other end. If two occurrences of $w$ in images have no simultaneous boundary strictly inside $w$ and $|w|>2N$, there are $a\ge0$, $b>0$ with $a+b\le N$ such that
+\begin{equation}\label{per}
+ w_j=w_{j+b}\quad\text{whenever}\quad a\le j,\quad j+b+N<|w|.
+\end{equation}
+\end{lemma}
+\begin{proof}
+A trace with more than $N$ positions repeats a pair among its first $N+1$ positions. The pairs up to but excluding the second occurrence form a matching, using the repeated pair to close the last step. Thus any position with more than $N$ letters left is good. At two full starts Lemma~\ref{starts} now proves the prefix bound. Mirroring gives the suffix bound. For the second assertion take equal pairs at $a,a+b$ in those first positions. As long as both next positions are good by the length test, the successors agree by Lemma~\ref{starts}, since simultaneous exhaustion would give an internal common boundary. Reading heads gives \eqref{per}.
+\end{proof}
+
+\subsection{Peeling at a common boundary}
+A pair $(u,v)$ is reduced if both are empty or both are nonempty with different last letters. A step $(u,v)\to(a,b)$ has a word $\alpha$ and a discarded prefix $\eta$ with
+\begin{equation}\label{step}
+ h(a)=u\alpha,\quad h(b)=\eta v\alpha,\quad |\alpha|\le N,\quad
+ (a,b)\text{ reduced}.
+\end{equation}
+Require $b$ to be the shortest suffix of itself covering $v\alpha$ under $h$. Thus if $v\alpha=\eps$, $b=\eta=\eps$, and otherwise $\eta$ is shorter than the first block of $h(b)$.
+
+\begin{lemma}[Peeling]\label{peel}
+If $(u,v)$ is reduced, $h(X)=uw$ and $h(Y)=rvw$, there exist a step \eqref{step} and words $R,M$ such that
+\[
+ X=aM,\qquad Y=RbM,\qquad w=\alpha h(M).
+\]
+\end{lemma}
+\begin{proof}
+While the last letters agree, remove them together. Their common block must lie in the current $w$. Indeed a longer common suffix would either extend past the beginning of $uw$ when $u$ is empty, or force the last letters of $u,v$ to agree. Cancel the block and continue. When the first word is empty, $u$ and the remaining overlap are empty. If the second empties first, $v$ and the remaining overlap are empty, forcing the first to be empty too. Otherwise the distinct last letters bound the remaining overlap $\alpha$ by Lemma~\ref{period}. Keep the entire remaining first word as $a$ and take the shortest suffix $b$ of the remaining second word whose image covers $v\alpha$. Nonerasure and reducedness give $a=\eps$ exactly when $b=\eps$. In the nonempty case clipping preserves the distinct final letters.
+\end{proof}
+
+A context $(u,v,z,t)$ fits a nonempty $w$ in $X,Y$ if, for some $a,b$,
+\begin{equation}\label{fit}
+ X=u w\rev{t}a,\qquad Y=bv w\rev{z}.
+\end{equation}
+Start with four empty words. A backward move makes a step on $(u,v)$ for $h$ and on $(z,t)$ for $\widehat h$. A \emph{side} is a path of such single steps from the empty pair. Call $w$ separated if it admits two occurrences in images with no common internal boundary.
+
+\begin{proposition}[Terminal fit]\label{term}
+From any overlap one can reach a fit in $h^i(A),h^j(B)$ by backward moves with either $|w|\le n$, $|w|\le2N$, or $w$ separated and satisfying \eqref{per}. Every backward move can be reversed on any fit at its destination, increasing length to at most $L|w|+2N$.
+\end{proposition}
+\begin{proof}
+Stop if either exponent is zero or the word is short. If there is no common internal boundary, apply Lemma~\ref{period}. Otherwise split both preimages at such a boundary. Apply Lemma~\ref{peel} to the portions on the left and to the reversed portions on the right with the two roles exchanged. With $M,Q$ the two removed suffixes and $\alpha,\beta$ the residual words, the old match is
+\[
+ \alpha h(M\rev Q)\rev\beta .
+\]
+The two preimage factorizations give \eqref{fit} with the new context and word $M\rev Q$, nonempty since the old length exceeds $2N$. Both exponents decrease. Conversely substituting \eqref{step} on the two sides of a new fit gives the old context with word $\alpha h(w)\rev\beta$, proving the bound.
+\end{proof}
+
+\section{Separating the two ends}
+The two sides of a backward path have equal length. We first replace this synchronization by two eventual suffix conditions, then bound the amount of information needed to certify them.
+
+\begin{lemma}[Eventual alignment]\label{align}
+If a side reaches $(u,v)$ in $r$ steps, then $h^k(u)\suf h^k(v)$ for every $k\ge r$. If \eqref{fit} holds in two iterates and this suffix condition and its mirrored counterpart for $(z,t)$ hold at a common $k$, there is an overlap of length at most $L^k(|u|+|w|+|z|)$.
+\end{lemma}
+\begin{proof}
+Induct on steps. Applying $h^r$ to \eqref{step} appends the same $h^r(\alpha)$ to the two aligned images, with an extra prefix on the second. Further images preserve the suffix. The mirrored condition says that $h^k(\rev z)$ is a prefix of $h^k(\rev t)$. Hence $h^k(uw\rev z)$ is the desired overlap.
+\end{proof}
+
+\subsection{How much of a side can grow?}
+A letter is fixed if $h(a)=a$, and otherwise is called a marker. A fixed word consists entirely of fixed letters. Every marker persists and adds at least one unit of length. Put
+\[
+ G_0=L+N,\qquad D_0=L+2N,\qquad B_0=(G_0+1)(D_0+1).
+\]
+\begin{lemma}[Context sizes]\label{context}
+For every side $(u,v)$ one can write $u=xP$ with $x$ fixed, $|P|\le B_0$, and $|v|\le N+B_0$.
+\end{lemma}
+\begin{proof}
+First, a nonempty $v$ contains a marker. Otherwise eventual alignment and persistence force $u$ fixed too, contrary to the different last letters. Every fixed prefix of $v$ has length at most $N$. To see this inductively for the new second word $b$ in \eqref{step}, a nonempty fixed prefix forces $\eta=\eps$ by the shortest-suffix condition. It is then a prefix of $v\alpha$. It lies within $v$ unless $v$ is fixed, in which case $v=\eps$ and $|\alpha|\le N$.
+
+We next bound the fixed tail following the last marker in either word by $L$. If $u$ is fixed and nonempty, a nonempty fixed tail of $v$ would contradict the last-letter discrepancy by eventual alignment. If both contain markers, write their endings as $lZ,mZ'$ with $l,m$ the last markers. Write the corresponding endings of $h(l),h(m)$ as $iU,jV$. By stability of the last-marker view, $h(i)$ has last marker $i$ and $h(j)$ has last marker $j$. Thus after one substitution the endings are $iUZ,jVZ'$, and further substitutions prepend to each fixed tail a constant word depending only on its marker. At a sufficiently late depth the first image is a suffix of the second. Their last markers and tails agree, so $i=j$ and cancellation gives $UZ=VZ'$. At least one of $Z,Z'$ is empty by reducedness. Both lengths are therefore at most $L$.
+
+In either word every fixed factor preceded somewhere by a marker has length at most $G_0$. Induct on the path. In $u\alpha$ such a run may extend the old tail by at most $N$. The same holds in $v\alpha$, whose fixed prefix has length at most $N$ by the first paragraph. Prepending $\eta$ of length at most $L$ thus respects $G_0$ as well. The property passes from an image to its preimage because fixed runs survive and preceding markers persist.
+
+Finally, call the length from the first marker through the end the body length, zero for fixed words. Suppose both old body lengths are at most $B_0$. The two new images in \eqref{step} have body lengths at most $B_0+D_0$, using $|v|\le N+B_0$ and $|\eta|\le L$. For either new word write its nonfixed part from the first marker as $at$. Every fixed run in $t$ has length at most $G_0$. With $\delta=|h(t)|-|t|$, there are at most $\delta$ markers, whence
+\[
+ |t|\le G_0+(G_0+1)\delta,\qquad 1+|h(t)|\le B_0+D_0 .
+\]
+The second inequality uses the surviving $a$. If $\delta\le D_0$ the first inequality gives $1+|t|\le B_0$, and otherwise the second does. Induction from the empty pair proves the body bounds. The leading bound on $v$ finishes the proof.
+\end{proof}
+
+\subsection{Semantic stack saturation}
+Let $Q$ be finite and let $I(k,x,p)$ be a predicate on a depth, a word and a state, increasing in $k$. Write $E_d(p,q)$ if
+\[
+ I(k,x,p)\ \Longrightarrow\ I(k+d,x,q)\qquad\text{for all }k,x .
+\]
+Write $\fn{push}_a(p,q)$ for the analogous implication with output $(k+1,xa,q)$, and $\fn{pop}_a(p,q)$ for $I(k,xa,p)\Rightarrow I(k+1,x,q)$. These are semantic implications, quantified over all stacks.
+
+\begin{lemma}[Saturation and reading]\label{sat}
+Some $1\le d\le4^{|Q|^2}$ satisfies $E_{2d+2}\subseteq E_d$. For this $d$, start at any state in $E_d(p,-)$ and read $x$ from left to right, each letter acting by a push followed by $E_d$. Write $p\xrightarrow{x}q$ for acceptance at $q$. Reading respects a final $E_d$ move, push or legal pop, changing the input word accordingly. If $I(0,\eps,p)$ and $p\xrightarrow{x}q$, then
+\[
+ I\big(d+|x|(d+1),x,q\big).
+\]
+\end{lemma}
+\begin{proof}
+The increasing sets $E_{4^j}\subseteq Q^2$ agree at two consecutive indices starting at some $j\le |Q|^2$. Take $d=4^j$ and use $2d+2\le4d$. Thus $E_d$ includes the identity, is transitive by composing costs, and contains a push followed by $E_d$ and the matching pop, of total cost $d+2$. This gives the move and push rules. To pop, expose the last push in the run, compose it with the intervening $E_d$ and the pop, then absorb the resulting $E_d$ into the preceding run. Summing the costs along an accepting run gives the stated implication.
+\end{proof}
+
+Set
+\[
+ W(s,L)=(L+1)(N+B_0),\qquad J(s,D)=((s+1)^D)^2 .
+\]
+Take $Q$ to be the pairs $(P,V)$ of words of length at most $W(s,L)$, so $|Q|\le J(s,W(s,L))$ by padding. Use base state $(\eps,\eps)$ and
+\[
+ I(k,x,(P,V))\quad\Longleftrightarrow\quad
+ x\text{ fixed and }h^k(xP)\suf h^k(V).
+\]
+Write $\mathcal L_{P,V}$ for the words read from the base to $(P,V)$ by Lemma~\ref{sat}. These are regular languages of fixed words.
+
+\begin{lemma}[Transfer to finite states]\label{trans}
+Every side admits the representation in Lemma~\ref{context} with $x\in\mathcal L_{P,v}$.
+\end{lemma}
+\begin{proof}
+Moving a fixed letter between the end of the stack and the beginning of the first state word preserves recognition whenever both states fit. Indeed the two representations have identical concatenation and the semantic push and pop implications hold by monotonicity. Repeating proves the same for any two fixed prefixes of that concatenation, since they are comparable and all intermediate state lengths lie between the endpoint lengths.
+
+Induct from the empty run. For a step write the old pair as $(xP,V)$ and the new pair as $(yF,U)$ using Lemma~\ref{context}, with $y$ fixed. Then
+\[
+ y h(F)=xP\alpha,\qquad h(U)=\eta V\alpha .
+\]
+From $(P,V)$ make an $E_1$ move to $(P\alpha,h(U))$. Indeed appending the common image of $\alpha$ preserves the suffix at any depth, and one may increase depth by one. Transfer the fixed prefix from $x$ to $y$ as above to reach $(h(F),h(U))$. Finally $E_1$ takes this state to $(F,U)$ since the stack is fixed. All moves are allowed by Lemma~\ref{sat}, and $P\alpha,h(F),h(U)$ have lengths at most $W(s,L)$ by the two size bounds.
+\end{proof}
+
+\subsection{Regular constraints and bounded words}
+Fix two states $(P,V),(Q',T)$, one for each orientation, and regular languages $\mathcal L,\mathcal R$ of fixed words on the corresponding state sets. A \emph{hit} consists of $x\in\mathcal L$, $y\in\mathcal R$, $w\ne\eps$ such that
+\begin{equation}\label{hit}
+ h^i(A)=xP w\rev T a,\qquad h^j(B)=bV w\rev{Q'}\rev y
+\end{equation}
+for some $i,j,a,b$. A \emph{demand} is a hit satisfying one of the three alternatives in Proposition~\ref{term}. Every original overlap gives a demand for some choice of states and languages by Lemma~\ref{trans}. It will suffice to produce a smaller hit. We no longer require a path back through the same contexts.
+
+A chart on $q$ states assigns to a word $x$ a binary relation $M(x)$ with $M(xy)=M(x)M(y)$ in path order. Acceptance uses specified initial and final sets. Ordinary automata give charts. For a literal word use its $|x|+1$ cut positions, and for $\Sigma^*$ use one state. For concatenation take the disjoint union with empty transitions from finals of the first to initials of the second, allowing these transitions also at either end of a path. Reversal transposes paths and exchanges the endpoint sets. Define
+\[
+ S(s,q)=((2^q)^q)^s,\qquad W_n=W(n,n),\qquad J_n=J(n,W_n).
+\]
+\begin{lemma}[Shortening the ends]\label{ends}
+If every demand yields a hit with $|w|\le b$, it yields a hit with all three lengths $|x|,|y|,|w|$ bounded by
+\[
+ U(n,b)=b+(n+1)^{S(n,J_n+2W_n+b+2)}n .
+\]
+\end{lemma}
+\begin{proof}
+Observe all $s$ relations $M(h^i(a))$. Their vector determines its successor and the relation on any iterated seed. There are at most $S(s,q)$ vectors, so every successful test succeeds at some depth below $S(s,q)$. Fix the shortened $w$. Test the first seed for membership in $\mathcal L\{Pw\rev T\}\Sigma^*$ and the reversed second seed under $\widehat h$ for membership in $\mathcal R\{Q'\rev w\rev V\}\Sigma^*$. Each chart uses at most $J_n+2W_n+b+2$ states. The exponents may be replaced independently. The lengths of the resulting iterates are bounded by the exponential term in $U$.
+\end{proof}
+
+\begin{proposition}[Return to normalized overlaps]\label{normal}
+Under the hypothesis of Lemma~\ref{ends}, put $u=U(n,b)$,
+\[
+ C_n=4^{J_n^2},\qquad d_n=C_n+u(C_n+1),\qquad F(n)=n^{d_n}(3u+2W_n).
+\]
+Then $F(n)$ is a normalized bound as required in Proposition~\ref{reduct}.
+\end{proposition}
+\begin{proof}
+Use the two languages given by Lemma~\ref{trans} and its mirror. After shortening, Lemma~\ref{sat} supplies both suffix conditions at depths at most $d_n$. They persist to $d_n$, so Lemma~\ref{align} applies to the fit with first and third components $xP,yQ'$. This gives the formula. The construction needs only the number of states and the depth bound. No algorithm for testing the universal implications defining the transitions is required.
+\end{proof}
+
+\section{Shortening the periodic middle}
+\subsection{The two flanks and the cycle}
+\begin{lemma}[Cutting out a period]\label{cut}
+For a separated $w$ satisfying \eqref{per} with $|w|>3N+2L$, one can write
+\[
+ w=\ell X r,\qquad |\ell|=|r|=N>0,\qquad X=p^e p_0 ,
+\]
+where $p_0$ is a proper prefix of $p$, $1\le |p|\le N$, and $p$ contains a marker.
+\end{lemma}
+\begin{proof}
+A fixed factor of length greater than $2L$ would force a common boundary. In either witnessing occurrence the block covering the letter at offset $L$ in the factor lies entirely inside it, since its length is at most $L$. Its parent occurs in it by persistence, so is fixed, and that block is a singleton. Its start gives the forbidden boundary. After removing $N$ letters at both ends, \eqref{per} gives period $b$ throughout $X$. Take $p$ to be its first $b$ letters. Since $|X|>N+2L$, it contains a marker, hence so does $p$.
+\end{proof}
+
+For the two occurrences of $X$ in \eqref{hit}, the required languages before and after the occurrence are respectively
+\begin{equation}\label{four}
+\begin{array}{c@{\qquad}cc}
+ &\text{before}&\text{after}\\
+ A&\mathcal L\{P\ell\}&\{r\rev T\}\Sigma^*\\
+ B&\Sigma^*\{V\ell\}&\{r\rev{Q'}\}\rev{\mathcal R}.
+\end{array}
+\end{equation}
+Here the bar on a language reverses each word. Each of these four charts has at most
+\[
+ E(n)=J_n+W_n+N(n,n)+n+2
+\]
+states. A fifth chart is the directed cycle on $b=|p|$ phases, with the edge from $i$ to $i+1\bmod b$ labelled $p_i$. Write $i\xrightarrow{X}_p j$ for a path. We retain both phases, allowing a partial final copy.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,>=stealth,line width=.45pt]
+\definecolor{ink}{RGB}{40,78,91}
+\foreach \y in {0,0.79}{
+ \fill[ink!10] (2.8,\y) rectangle (9.6,\y+.54);
+ \fill[ink!22] (3.85,\y) rectangle (8.55,\y+.54);
+ \draw (2.8,\y) rectangle (9.6,\y+.54);
+ \foreach \x in {3.85,8.55} \draw (\x,\y)--(\x,\y+.54);
+ \node at (3.325,\y+.27) {$\ell$};
+ \node at (6.2,\y+.27) {$p^r\,p_0$};
+ \node at (9.075,\y+.27) {$r_0$};
+}
+\draw (9.6,.79) rectangle (12.4,1.33);
+\draw (0,0) rectangle (2.8,.54);
+\node at (11,1.06) {$\cdots$};
+\node at (1.4,.27) {$\cdots$};
+\node[anchor=east] at (2.55,1.06) {$\phi^m(a_1)$};
+\node[anchor=west] at (9.85,.27) {$\phi^k(a_2)$};
+\draw[ink,<->] (2.8,1.61)--node[fill=white,inner sep=2pt] {common word} (9.6,1.61);
+\begin{scope}[yshift=-5mm]
+\foreach \x/\lab in {1.35/0,4.35/t,8.05/{t'},11.05/u}{
+ \draw[ink,fill=white] (\x,-1.08) circle (.085);
+ \node[below] at (\x,-1.2) {$\lab$};
+}
+\draw[->] (1.47,-1.08)--(4.2,-1.08);
+\draw[densely dashed,->] (4.5,-1.08)--node[below,font=\footnotesize]{omit} (7.9,-1.08);
+\draw[->] (8.2,-1.08)--(10.9,-1.08);
+\draw[ink,->] (4.35,-.96) to[out=35,in=145] node[above,font=\footnotesize]{same tags and carry} (8.05,-.96);
+\end{scope}
+\end{tikzpicture}
+\caption{Above, a prefix and suffix in the case of empty contexts, with flanks $\ell,r_0$ and a possibly incomplete last period. After descent the same interval lies between the tests in \eqref{four}. Below, levels count paired inverse steps after initialization. A realization at $t'>t$ with the same record can replace the one at $t$ when lifting back toward level zero.}
+\label{fig}
+\end{figure}
+
+\subsection{Length gain along a periodic path}
+For a nonerasing $g$ define the mass $\mu(Z)=|g(Z)|-|Z|$ and put $D=|g(p)|$. Mass is additive. The following identity is the reason one integer will suffice to compare the two interiors.
+
+\begin{lemma}[Phase potential]\label{mass}
+Let $p_{<i}$ denote the prefix of length $i$ and put $\psi(i)=b|g(p_{<i})|-Di$. On any path $i\xrightarrow{Z}_p j$,
+\begin{equation}\label{slope}
+ b|g(Z)|-D|Z|=\psi(j)-\psi(i).
+\end{equation}
+If $g(Z)$ has the same path endpoints, then $b\mu(g(Z))=D\mu(Z)$. If $D>b$, two paths with the same endpoints and equal masses spell the same word.
+\end{lemma}
+\begin{proof}
+For one edge the formula follows by subtraction, including the wrap since $\psi(b)=\psi(0)=0$. Sum over the edges. Subtract the identities for $g(Z)$ and $Z$ to get scaling. For the last claim the left side of \eqref{slope} is $(b-D)|Z|+b\mu(Z)$, so the lengths agree. The starting phase determines every letter of a given length.
+\end{proof}
+
+For the rest of the shortening argument let $v$ bound $s,L,|A|,|B|,b$ and the four exterior state counts. Define
+\[
+ R(v)=S(v,v)^5 v,\qquad K=\fn{huge}(v)=(v+1)^{R(v)}+v+1.
+\]
+\begin{lemma}[Simultaneous observation]\label{obs}
+There are $i,k$ with $k\ge b$ and $i+k\le R(v)$ such that for $H=h^i$, $g=h^k$ and each of the five charts,
+\[
+ M(Hg(Z))=M(H(Z))\quad\text{for every word }Z.
+\]
+Both maps have size at most $K$, and $D=|g(p)|\ge2b$.
+\end{lemma}
+\begin{proof}
+Sample the five observation vectors together at depths $0,b,2b,\ldots,S(v,v)^5 b$. Two agree. Take $i$ to be the earlier depth and $k$ the difference. Concatenation extends the equality to words. The size estimate follows from $L^{i+k}\le K$. The marker in $p$ survives at every step and increases length by at least one, so $|g(p)|\ge b+k$.
+\end{proof}
+
+\subsection{Passing between levels}
+Fix accepting paths for all four exterior tests on the given occurrences. On each side fix the initial state of the before test and the final state of the after test. For a map $H_0$ a \emph{slice} in an iterate is a factorization
+\[
+ h^m(A)=a\,l\,Z\,r\,c,\qquad |l|,|r|\le1
+\]
+or the same for $B$. Its tag consists of the two words $l,r$, called guards, an end state for the before path on $H_0(a)$, a start state for the after path on $H_0(c)$, and the two phases for a cycle path on $H_0(Z)$. All three paths are required to exist. The numerical data are mass $\mu(H_0(Z))$ and size $|Z|$. The map used for mass is always $g$ of Lemma~\ref{obs}.
+
+There are two types of inverse step. Write $G=h^j$ for the power removed, $H_1$ for the new map, and $\lambda$ for the scale.
+\[
+\begin{array}{c|cccc}
+ & H_0&G&H_1&\lambda\\ \hline
+ \text{initial}&\mathrm{id}&H&H&1\\
+ \text{repeated}&H&g&H&D/b
+\end{array}
+\]
+In both rows $H_0G$ and $H_1$ induce identical paths in every chart. Whenever $H_1(Z)$ has a cycle path,
+\begin{equation}\label{scale}
+ \mu(H_0G(Z))=\lambda\mu(H_1(Z)).
+\end{equation}
+For the second row use $Hg=gH$ and Lemmas~\ref{mass} and~\ref{obs}. The ratio need not be integral.
+
+\begin{lemma}[Lifting a slice]\label{slice}
+Suppose a slice of size greater than $2K$ is given in $G(Y)$. It induces a slice in $Y$ and a number $0\le e\le 2K^3$ such that the old and new masses satisfy
+\[
+ v_{\rm old}=e+\lambda v_{\rm new}.
+\]
+Every realization of the new tag, of any mass $v'$ and size $n'$, lifts under $G$ to the old tag with mass $e+\lambda v'$ and size at most $2K+Kn'$.
+\end{lemma}
+\begin{proof}
+Take the blocks covering the first and last letters of $lZr$. They are distinct since each block has length at most $K$. Each intersects the interval in at least one letter, so the corresponding guard fits inside that intersection. Thus for letters $d,f$ we have
+\begin{align*}
+ Y&=A'dZ'fC',& G(d)&=u l z,& G(f)&=z' r u',\\
+ a&=G(A')u,& Z&=zG(Z')z',& c&=u'G(C').
+\end{align*}
+Use $d,f$ as the new guards. Split the before path just before $H_0(u)$ and the after path just after $H_0(u')$. Split the cycle path after $H_0(z)$ and before $H_0(z')$. The exposed states and phases define the new tag, since on the remaining complete blocks $H_0G$ can be replaced by $H_1$. By additivity and \eqref{scale} the correction is
+\[
+ e=\mu(H_0(z))+\mu(H_0(z')) .
+\]
+Each term is nonnegative and at most $K^3$ by the three length bounds on the fragment, $H_0$ and $g$.
+
+For any replacement with this new tag, expand by $G$ and reattach the same fragments using the displayed block equations. The saved path pieces join to the replacement paths because all four exposed endpoints are prescribed. This restores the old tag, with the same correction, and the two fragments contribute at most $2K$ letters to the restored size.
+\end{proof}
+
+\begin{lemma}[Paired descent and splicing]\label{joint}
+Put $C=2K^3$, $B_*=2K+K^2$, and $\rho(n)=2K+Kn$. Pair two slices by recording their tags and the signed carry $c=v_1-v_2$ of their masses, $|c|\le C$. Measure a realization by the sum $m$ of its two exponents and the minimum $n$ of its two sizes. If $n>B_*$, a repeated step yields another such record with exponent sum $m-2k$. Every realization of the new record lifts to the old record with size at most $\rho(n')$ for new size $n'$. The initial step has the same properties with $k$ replaced by $i$ provided $c=0$.
+\end{lemma}
+\begin{proof}
+Both exponents are at least the power $j$ removed. Otherwise the whole iterate has length at most that of the depth-$j$ iterate, at most $K^2$ since the seed length and the size of $G$ are each at most $K$. Apply Lemma~\ref{slice} twice. For the new carry $c'$,
+\begin{equation}\label{carry}
+ c=e_1-e_2+\lambda c',\qquad |e_1-e_2|\le C .
+\end{equation}
+In a repeated step $\lambda\ge2$, giving $|c'|\le C$. In the initial step $c=0$ and $\lambda=1$ suffice. Conversely \eqref{carry} recovers the old carry for every replacement with the same new carry. Lifting both sides and taking the smaller size proves the assertion. In particular, when a record repeats at levels $t<t'$, the later realization can be substituted at $t$ and lifted through all earlier steps, as in Figure~\ref{fig}.
+\end{proof}
+
+\subsection{A finite bound for joint realizations}
+Each guard has $s+1$ choices and each of the other four coordinates of a tag at most $K$ choices. Thus there are at most $K^6$ tags per side. Define
+\begin{align*}
+ M_*&=K^{12}(2C+1),&
+ B_j&=(B_*+K+1)^{j+1},&
+ \fn{threshold}(K)&=B_{M_*+1}.
+\end{align*}
+\begin{proposition}[Shortening a common periodic interval]\label{pump}
+Given two occurrences of a common cycle word with the four exterior tests satisfied, there are occurrences in possibly different iterates of a common word of length at most $\fn{threshold}(\fn{huge}(v))$ satisfying the same tests. Here $p$ contains a marker, and $v$ has the bounds of Lemma~\ref{obs}.
+\end{proposition}
+\begin{proof}
+First work with map $H$ in both slices. Let $\mathcal U_j$ be the set of records having some realization of size at most $B_j$. These increasing sets agree at two consecutive indices $j,j+1$ with $j\le M_*$, since there are at most $M_*$ records. We claim that every realizable record belongs to $\mathcal U_j$. Induct on the exponent sum of a given realization. A size at most $B_*$ suffices. Otherwise the repeated step of Lemma~\ref{joint} decreases the sum strictly. The resulting record has a realization of size at most $B_j$ by induction. Lift that realization to obtain size at most $\rho(B_j)\le B_{j+1}$. The equality of the two sets proves the claim.
+
+Start now with identity maps, empty guards, the original exterior endpoints, identical cycle phases on the two sides and carry zero. If the size exceeds $B_*$, use the initial step once, then the preceding claim and one lift. This costs at most $B_{M_*+1}$ even if $i=0$. The restored record has empty guards and equal masses on paths with the same phases. Lemma~\ref{mass} forces the two words to coincide since $D>b$. Thus the bound on the minimum bounds their common length. The restored endpoints ensure acceptance by all four tests.
+\end{proof}
+
+\begin{proposition}[Middle bound]\label{middle}
+Every demand yields a hit with $|w|\le\fn{answerBound}(n)$, where
+\[
+ \fn{answerBound}(n)=3N(n,n)+2n+\fn{threshold}(\fn{huge}(E(n))).
+\]
+This function is primitive recursive.
+\end{proposition}
+\begin{proof}
+Keep the original hit if $|w|\le n$ or $|w|\le3N+2L$. Otherwise Lemma~\ref{cut} applies. Use Proposition~\ref{pump} with $v=E(n)$ and \eqref{four}. Reattach the two flanks to the shortened interval. Even if the replacement interval is empty, each flank has positive length $N$. The four tests give exactly \eqref{hit}, and the flanks together add only $2N$. All displayed functions defining the bound use composition, addition, multiplication and exponentiation on natural numbers.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{main}]
+Use $b=\fn{answerBound}(n)$ in Lemma~\ref{ends} and Proposition~\ref{normal}. With this $F$ use $G$ from Proposition~\ref{reduct}. For the original table take
+\begin{equation}\label{bound}
+ \boxed{\displaystyle B(r)=f(r)^{H(s,1)}
+ \left(\iter{G}{2s}\big(f(r^\circ)+s\big)+1\right).}
+\end{equation}
+Indeed $f(r^\circ)+s$ bounds alphabet size, letter image lengths and seed lengths for the cleaned table. Proposition~\ref{reduct} and Lemma~\ref{erase} give \eqref{bound}. Cleaning is primitive recursive by bounded substitution, and iteration of $G$ is primitive recursion on the iteration count. Lemma~\ref{hor} now bounds both exponents and gives a terminating decision procedure. In particular, a shortest overlap, when one exists, occurs within these horizons.
+\end{proof}
+
+\sect{The finite test}
+One can implement the final search without constructing the long iterates. Reject an invalid table first. Otherwise compute $B=B(r)$ and form two lists of truncated vectors as in Lemma~\ref{hor}, one from each end. In each list stop just before the first repeated vector. For each $l=1,\ldots,B$, collect the length-$l$ prefixes of the first seed from the first list, ignoring entries with fewer than $l$ letters. Compare these words with the reversals of the length-$l$ observations of the second seed from the other list. A match supplies the two list indices as exponents. If every comparison fails, \eqref{bound} rules out an overlap. This formulation makes the independence of the two orbits explicit. The bound is intended to prove termination and is far too large for practical search.
+
+\clearpage
+\section{Verification, attribution and AI assistance}
+\sect{Scope of verification}
+The formal target is \texttt{OMA.S\_mo\_250290.main}. The declaration \texttt{OMA.solution} proves its type, \texttt{ComputablePred HasOverlap}, in Lean~4. The original statement file supplies the problem template. The proof imports that statement and Mathlib. The formalization proves primitive recursiveness explicitly for \texttt{answerBound}, the bound on the middle in Proposition~\ref{middle}. The outer reductions in Lean use computability. The primitive recursive estimate for the complete table in \eqref{bound} follows here by retaining their displayed formulas and using primitive recursion for iteration.
+
+\sect{Verification record}
+The recorded Lean v4.33.1 run accepted \texttt{mo-250290.lean} with zero warnings. The file has 4,291 lines and 185,278 bytes. The kernel audit reports only \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}.
+\begin{center}\footnotesize
+\begin{tabular}{@{}ll@{}}
+SHA-256 & \texttt{9c9297d9d4c643ea1b322cbd6c8f56c1a5c0653001d9fec125ffa5a1b6bd0506}\\
+Audit & \texttt{OMA\_AUDIT\_19812045bc18513b55a97eb0812d1930}\\
+Receipt & \url{https://lefttosolve.com/r/110704}\\
+Pull request & \url{https://github.com/lefttosolve2/open-math-agents/pull/324324}
+\end{tabular}
+\end{center}
+\sect{Attribution and priority}
+The question is due to user6976. We thank Gerhard Paseman, Narad Rampersad, domotorp and David for the discussion on MathOverflow~\cite{mo}, and acknowledge the work of Ehrenfeucht and Rozenberg~\cite{er} on simplification. The LeftToSolve statement was contributed in the batch credited to \texttt{@AndrewG179}. A search of MathOverflow, arXiv and OpenAlex as of 20 December 2026 identified no prior proof of the prefix--suffix decision result. Unindexed or unpublished work cannot be ruled out.
+
+\sect{AI assistance}
+Codex assisted with proof development, Lean~4 formalization and manuscript drafting. Antigravity assisted with coordination, literature screening and independent review. The Lean~4 kernel independently verified the formal proof. The correspondence with the exposition remains subject to mathematical review.
+
+\bibliographystyle{plain}
+\bibliography{sources}
+\clearpage
+\subsection*{Paper-to-Lean concordance}
+\noindent\small The entries give fully qualified declarations and their starting lines in \texttt{mo-250290.lean}. Multiple rows for a result identify the ingredients used together.
+\begin{center}
+\fontsize{8}{9.25}\selectfont
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llr@{}}
+\toprule
+Result & Lean declaration & Line\\
+\midrule
+Theorem~\ref{main} & \texttt{OMA.solution} & 4289\\
+ & \texttt{Overlap.of\_bound} & 264\\
+ & \texttt{Overlap.of\_live\_bound} & 558\\
+ & \texttt{Overlap.Reduction.of\_core} & 789\\
+ & \texttt{Overlap.Reduction.of\_stable} & 931\\
+ & \texttt{Overlap.Reduction.of\_normal} & 1084\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.of\_regular} & 3137\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.of\_middle} & 3353\\
+Lemma~\ref{hor} & \texttt{Overlap.cut\_bounded} & 146\\
+ & \texttt{Overlap.test\_iff} & 171\\
+ & \texttt{Overlap.pr\_test} & 222\\
+ & \texttt{Overlap.pr\_small} & 236\\
+Lemma~\ref{erase} & \texttt{Overlap.mortal\_prefix} & 425\\
+ & \texttt{Overlap.erase\_reduction} & 489\\
+Lemma~\ref{stable} & \texttt{Overlap.Reduction.stable\_power} & 904\\
+ & \texttt{Overlap.Reduction.self\_occurs} & 1024\\
+Proposition~\ref{reduct} & \texttt{Overlap.Reduction.factor\_back} & 640\\
+ & \texttt{Overlap.Reduction.powers} & 660\\
+ & \texttt{Overlap.Reduction.core\_reduction} & 697\\
+Lemma~\ref{starts} & \texttt{Overlap.Reduction.Alignment.pieces\_agree} & 1149\\
+ & \texttt{Overlap.Reduction.Alignment.start\_unique} & 1242\\
+ & \texttt{Overlap.Reduction.Alignment.deterministic} & 1484\\
+Lemma~\ref{period} & \texttt{Overlap.Reduction.Alignment.prefix\_bound} & 1445\\
+ & \texttt{Overlap.Reduction.Alignment.suffix\_bound} & 1601\\
+ & \texttt{Overlap.Reduction.Alignment.uncut\_period} & 1534\\
+Lemma~\ref{peel} & \texttt{Overlap.Reduction.Alignment.peel} & 1707\\
+Proposition~\ref{term} & \texttt{Overlap.Reduction.Alignment.descend} & 1800\\
+ & \texttt{Overlap.Reduction.Alignment.ascend} & 1841\\
+ & \texttt{Overlap.Reduction.Alignment.terminal\_of\_witness} & 1904\\
+Lemma~\ref{align} & \texttt{Overlap.Reduction.Alignment.Side.eventual} & 2027\\
+ & \texttt{Overlap.Reduction.Alignment.aligned\_witness} & 2659\\
+Lemma~\ref{context} & \texttt{Overlap.Reduction.Alignment.Last.bound} & 2226\\
+ & \texttt{Overlap.Reduction.Alignment.Side.leading} & 2265\\
+ & \texttt{Overlap.Reduction.Alignment.Side.gaps} & 2422\\
+ & \texttt{Overlap.Reduction.Alignment.Side.bulk} & 2565\\
+ & \texttt{Overlap.Reduction.Alignment.Side.control} & 2596\\
+Lemma~\ref{sat} & \texttt{Overlap.Reduction.Alignment.Stack.saturation} & 2725\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Read.pop} & 2801\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Read.sound} & 2806\\
+Lemma~\ref{trans} & \texttt{Overlap.Reduction.Alignment.Stack.rebalance} & 2924\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.transfer} & 2945\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.accepts} & 2985\\
+Lemma~\ref{ends} & \texttt{Overlap.Reduction.Alignment.Stack.Window.realize} & 3265\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.shrink} & 3286\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.shorten} & 3323\\
+Proposition~\ref{normal} & \texttt{Overlap.Reduction.Alignment.Stack.regular\_to\_normal} & 3073\\
+Lemma~\ref{cut} & \texttt{Overlap.Reduction.Alignment.Stack.Window.tight} & 3403\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.cut\_period} & 4134\\
+Lemma~\ref{mass} & \texttt{Overlap.Reduction.Alignment.Stack.Window.slope} & 3482\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.mass\_scale} & 3526\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.mass\_unique} & 3532\\
+Lemma~\ref{obs} & \texttt{Overlap.Reduction.Alignment.Stack.Window.repeat\_tests} & 3992\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.scale\_data} & 4041\\
+Lemma~\ref{slice} & \texttt{Overlap.Reduction.Alignment.Stack.Window.slice\_step} & 3659\\
+Lemma~\ref{joint} & \texttt{Overlap.Reduction.Alignment.Stack.Window.carry\_limit} & 3739\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.joint\_step} & 3773\\
+Proposition~\ref{pump} & \texttt{Overlap.Reduction.Alignment.Stack.Window.finite\_pump} & 3849\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.pump} & 3909\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.shrink\_period} & 4067\\
+Proposition~\ref{middle} & \texttt{Overlap.Reduction.Alignment.Stack.Window.answerBound} & 4172\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.reduce\_hit} & 4174\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.bounded} & 4231\\
+ & \texttt{Overlap.Reduction.Alignment.Stack.Window.pr\_answer} & 4267\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\end{document}
